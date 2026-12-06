@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
 import { useAuth } from '../auth/useAuth';
+import { ErrorAlert, inputClass, primaryButtonClass } from '../components/ui';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -24,33 +26,60 @@ export default function RegisterPage() {
   }
 
   return (
-    <div>
-      <h1>Register</h1>
-      {error !== null && <div>{error}</div>}
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label htmlFor="email">Email</label>
+    <div className="space-y-6">
+      <div className="space-y-1 text-center">
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Register</h1>
+        <p className="text-sm text-slate-500">Create an account to start tracking work.</p>
+      </div>
+
+      {error !== null && <ErrorAlert message={error} />}
+
+      <form className="space-y-5" onSubmit={handleSubmit}>
+        <div className="space-y-1.5">
+          <label htmlFor="email" className="block text-sm font-medium text-slate-700">
+            Email
+          </label>
           <input
             id="email"
             type="email"
             required
+            autoComplete="email"
+            className={inputClass}
+            placeholder="you@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
         </div>
-        <div>
-          <label htmlFor="password">Password</label>
+        <div className="space-y-1.5">
+          <label htmlFor="password" className="block text-sm font-medium text-slate-700">
+            Password
+          </label>
           <input
             id="password"
             type="password"
             required
+            autoComplete="new-password"
+            className={inputClass}
+            placeholder="Create a password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
-        <button type="submit">Register</button>
+        <button type="submit" className={`${primaryButtonClass} w-full py-2.5`}>
+          <UserPlus className="h-4 w-4" aria-hidden="true" />
+          Register
+        </button>
       </form>
-      <Link to="/login">Login</Link>
+
+      <p className="text-center text-sm text-slate-500">
+        Already have an account?{' '}
+        <Link
+          to="/login"
+          className="rounded font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          Login
+        </Link>
+      </p>
     </div>
   );
 }

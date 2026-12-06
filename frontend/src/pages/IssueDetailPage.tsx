@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+﻿import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  ChevronDown,
+  Clock,
+  FileQuestion,
+  Save,
+} from 'lucide-react';
 import { useIssue, useUpdateIssue } from '../api/hooks';
 import type {
   IssueHistoryEntry,
@@ -7,6 +14,18 @@ import type {
   IssueStatus,
   IssueWithHistory,
 } from '../api/types';
+import {
+  EmptyState,
+  ErrorAlert,
+  PRIORITY_LABELS,
+  PriorityBadge,
+  STATUS_LABELS,
+  StatusBadge,
+  cardClass,
+  inputClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from '../components/ui';
 
 const PRIORITIES: IssuePriority[] = ['low', 'medium', 'high', 'critical'];
 
@@ -27,6 +46,34 @@ function formatHistory(entry: IssueHistoryEntry): string {
   }
 
   return `${entry.field}: ${entry.old_value} -> ${entry.new_value ?? ''}`;
+}
+
+function historyDotClass(field: string): string {
+  if (field === 'created') {
+    return 'bg-indigo-500';
+  }
+
+  if (field === 'status') {
+    return 'bg-blue-500';
+  }
+
+  if (field === 'priority') {
+    return 'bg-amber-500';
+  }
+
+  if (field === 'assignee') {
+    return 'bg-emerald-500';
+  }
+
+  if (field === 'title') {
+    return 'bg-violet-500';
+  }
+
+  if (field === 'description') {
+    return 'bg-cyan-500';
+  }
+
+  return 'bg-slate-400';
 }
 
 type EditableFields = Partial<
@@ -108,23 +155,60 @@ export default function IssueDetailPage() {
   }
 
   if (loading && data === null) {
-    return <div>Loading</div>;
+    return (
+      <div className="space-y-6">
+        <div className="h-4 w-32 animate-pulse rounded bg-slate-200" />
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="space-y-6">
+            <div className={`${cardClass} space-y-5 p-6`}>
+              <div className="h-8 w-2/3 animate-pulse rounded bg-slate-200" />
+              <div className="h-32 w-full animate-pulse rounded-lg bg-slate-100" />
+            </div>
+            <div className={`${cardClass} space-y-4 p-6`}>
+              <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
+              {Array.from({ length: 3 }).map((_, index) => (
+                <div key={index} className="space-y-2">
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200" />
+                  <div className="h-3 w-32 animate-pulse rounded bg-slate-100" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            <div className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+            <div className="h-10 animate-pulse rounded-lg bg-slate-200" />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (data === null) {
     if (error === 'issue not found') {
       return (
-        <div>
-          <p>Issue not found</p>
-          <Link to="/">Back to issues</Link>
-        </div>
+        <EmptyState
+          icon={FileQuestion}
+          title="Issue not found"
+          description="This issue may have been removed or the link is incorrect."
+          action={
+            <Link className={secondaryButtonClass} to="/">
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Back to issues
+            </Link>
+          }
+        />
       );
     }
 
     return (
-      <div>
-        {error !== null && <div className="error">{error}</div>}
-        <Link to="/">Back to issues</Link>
+      <div className="space-y-4">
+        {error !== null && <ErrorAlert message={error} />}
+        <Link className={secondaryButtonClass} to="/">
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to issues
+        </Link>
       </div>
     );
   }
@@ -135,92 +219,198 @@ export default function IssueDetailPage() {
   ];
 
   return (
-    <div>
-      <h1>{data.title}</h1>
-      <p>
-        <Link to="/">Back to issues</Link>
-      </p>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back to issues
+        </Link>
+        <div className="flex items-center gap-2">
+          <StatusBadge status={data.status} />
+          <PriorityBadge priority={data.priority} />
+        </div>
+      </div>
 
-      {error !== null && <div className="error">{error}</div>}
+      {error !== null && <ErrorAlert message={error} />}
 
-      <form className="form" onSubmit={handleSubmit}>
-        {formError !== null && <div className="error">{formError}</div>}
-        <div className="field">
-          <label htmlFor="issue-status">Status</label>
-          <select
-            id="issue-status"
-            value={status}
-            onChange={(event) => setStatus(event.target.value as IssueStatus)}
-          >
-            {statusOptions.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="issue-priority">Priority</label>
-          <select
-            id="issue-priority"
-            value={priority}
-            onChange={(event) => setPriority(event.target.value as IssuePriority)}
-          >
-            {PRIORITIES.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="issue-assignee">Assignee</label>
-          <input
-            id="issue-assignee"
-            type="email"
-            value={assignee}
-            onChange={(event) => setAssignee(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="issue-title">Title</label>
-          <input
-            id="issue-title"
-            type="text"
-            required
-            maxLength={255}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="issue-description">Description</label>
-          <textarea
-            id="issue-description"
-            maxLength={5000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
-        <button className="button" type="submit" disabled={saving}>
-          Save
-        </button>
-      </form>
+      <form className="space-y-6" onSubmit={handleSubmit}>
+        <section className={`${cardClass} p-6`}>
+          {formError !== null && (
+            <div className="mb-5">
+              <ErrorAlert message={formError} />
+            </div>
+          )}
 
-      <h2>History</h2>
-      {data.history.length === 0 && <div className="muted">No history yet</div>}
-      {data.history.length > 0 && (
-        <ul className="list">
-          {data.history.map((entry) => (
-            <li key={entry.id} className="list-item">
-              <div>{formatHistory(entry)}</div>
-              <div className="muted">
-                {new Date(entry.changed_at).toLocaleString()}
+          <div className="space-y-1.5">
+            <label
+              htmlFor="issue-title"
+              className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Title
+            </label>
+            <input
+              id="issue-title"
+              type="text"
+              required
+              maxLength={255}
+              className="w-full rounded-lg border-0 bg-transparent px-0 py-1 text-2xl font-bold tracking-tight text-slate-900 transition-colors placeholder:text-slate-400 focus:outline-none focus:ring-0"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+          </div>
+        </section>
+
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px] xl:grid-cols-[minmax(0,1fr)_300px]">
+          <div className="space-y-6">
+            <section className={`${cardClass} p-6`}>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="issue-description"
+                  className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+                >
+                  Description
+                </label>
+                <textarea
+                  id="issue-description"
+                  maxLength={5000}
+                  rows={8}
+                  placeholder="Add context, acceptance criteria, or notes"
+                  className={`${inputClass} resize-y`}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
               </div>
-            </li>
-          ))}
-        </ul>
-      )}
+            </section>
+
+            <section className={`${cardClass} p-6`}>
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                <h2 className="text-lg font-semibold text-slate-900">History</h2>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                  {data.history.length}
+                </span>
+              </div>
+
+              {data.history.length === 0 && (
+                <p className="mt-4 text-sm text-slate-500">No history yet</p>
+              )}
+
+              {data.history.length > 0 && (
+                <ol className="mt-5">
+                  {data.history.map((entry, index) => (
+                    <li key={entry.id} className="relative pb-5 pl-7 last:pb-0">
+                      {index < data.history.length - 1 && (
+                        <span
+                          className="absolute left-[5px] top-3 h-full w-px bg-slate-200"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span
+                        className={`absolute left-0 top-1.5 h-3 w-3 rounded-full ring-4 ring-white ${historyDotClass(entry.field)}`}
+                        aria-hidden="true"
+                      />
+                      <p className="text-sm font-medium text-slate-800">
+                        {formatHistory(entry)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {new Date(entry.changed_at).toLocaleString()}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+
+          <aside className="space-y-4">
+            <section className={`${cardClass} p-4`}>
+              <label
+                htmlFor="issue-status"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Status
+              </label>
+              <div className="relative mt-2">
+                <select
+                  id="issue-status"
+                  className={`${inputClass} appearance-none pr-10`}
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value as IssueStatus)}
+                >
+                  {statusOptions.map((value) => (
+                    <option key={value} value={value}>
+                      {STATUS_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
+            </section>
+  
+            <section className={`${cardClass} p-4`}>
+              <label
+                htmlFor="issue-priority"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Priority
+              </label>
+              <div className="relative mt-2">
+                <select
+                  id="issue-priority"
+                  className={`${inputClass} appearance-none pr-10`}
+                  value={priority}
+                  onChange={(event) => setPriority(event.target.value as IssuePriority)}
+                >
+                  {PRIORITIES.map((value) => (
+                    <option key={value} value={value}>
+                      {PRIORITY_LABELS[value]}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
+            </section>
+  
+            <section className={`${cardClass} p-4`}>
+              <label
+                htmlFor="issue-assignee"
+                className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+              >
+                Assignee
+              </label>
+              <input
+                id="issue-assignee"
+                type="email"
+                placeholder="Unassigned"
+                className={`${inputClass} mt-2`}
+                value={assignee}
+                onChange={(event) => setAssignee(event.target.value)}
+              />
+            </section>
+  
+            <button
+              className={`${primaryButtonClass} w-full py-2.5`}
+              type="submit"
+              disabled={saving}
+            >
+              <Save className="h-4 w-4" aria-hidden="true" />
+              Save changes
+            </button>
+            <p className="px-1 text-xs text-slate-500">
+              Every change is recorded in the issue history.
+            </p>
+          </aside>
+        </div>
+      </form>
     </div>
   );
 }
