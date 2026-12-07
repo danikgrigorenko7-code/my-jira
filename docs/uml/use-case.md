@@ -1,19 +1,26 @@
 ```mermaid
 flowchart TD
     Guest["Гость"]
-    User["Пользователь"]
+    Author["Пользователь (Автор)"]
+    Assignee["Пользователь (Исполнитель)"]
+
+    Author -.->|наследует возможности| Assignee
 
     Guest --> Register(["Регистрация"])
-    Guest --> Login(["Вход в систему"])
+    Guest --> Login(["Вход"])
 
-    User --> ViewIssues(["Просмотр списка задач"])
-    User --> CreateIssue(["Создание задачи"])
-    User --> EditIssue(["Изменение задачи"])
-    User --> ViewHistory(["Просмотр истории изменений"])
-    User --> SearchIssues(["Поиск задач"])
-    User --> CreateProject(["Создание проекта"])
-    User --> Logout(["Выход из системы"])
+    Author --> CreateProject(["Создать проект"])
+    Author --> CreateIssue(["Создать задачу"])
+    Author --> EditDetails(["Редактировать детали задачи"])
+    Author --> Assign(["Назначить исполнителя"])
+    Author --> DeleteIssue(["Удалить задачу"])
+    Author --> ChangeStatus(["Сменить статус задачи"])
+    Author --> FillResult(["Заполнить решение"])
+    Author --> ViewHistory(["Смотреть историю"])
+    Author --> Search(["Искать задачи"])
 
-    EditIssue -.->|включает| ChangeStatus(["Смена статуса"])
-    EditIssue -.->|включает| ChangeAssignee(["Смена исполнителя"])
+    Assignee --> ChangeStatus
+    Assignee --> FillResult
+    Assignee --> ViewHistory
+    Assignee --> Search
 ```

@@ -5,16 +5,20 @@ stateDiagram-v2
     state "На проверке" as review
     state "Готово" as done
 
-    [*] --> todo : Создание задачи
-    todo --> in_progress : Смена статуса пользователем
-    in_progress --> review : Смена статуса пользователем
-    in_progress --> todo : Смена статуса пользователем
-    review --> done : Смена статуса пользователем
-    review --> in_progress : Смена статуса пользователем
-    done --> in_progress : Смена статуса пользователем
-    done --> [*] : Завершение задачи
+    [*] --> todo : Создание задачи автором
+    todo --> in_progress : Смена статуса
+    in_progress --> review : Смена статуса, требуются result_url и result_comment
+    in_progress --> todo : Возврат в работу
+    review --> done : Проверка завершена, требуются result_url и result_comment
+    review --> in_progress : Возврат на доработку
+    done --> in_progress : Возврат в работу
+    todo --> [*] : Мягкое удаление автором
+    in_progress --> [*] : Мягкое удаление автором
+    review --> [*] : Мягкое удаление автором
+    done --> [*] : Мягкое удаление автором
 
     note right of done
-        Удаление задачи не предусмотрено
+        При мягком удалении заполняется deleted_at,
+        запись остаётся в PostgreSQL и скрывается из поиска
     end note
 ```
