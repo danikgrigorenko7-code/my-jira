@@ -1,13 +1,15 @@
 ﻿import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronDown,
   Clock,
   FileQuestion,
   Save,
+  Trash2,
 } from 'lucide-react';
-import { useIssue, useUpdateIssue, useUsers } from '../api/hooks';
+import { useDeleteIssue, useIssue, useUpdateIssue, useUsers } from '../api/hooks';
+import { useAuth } from '../auth/useAuth';
 import type {
   IssueHistoryEntry,
   IssuePriority,
@@ -20,6 +22,7 @@ import {
   PriorityBadge,
   StatusBadge,
   cardClass,
+  dangerButtonClass,
   inputClass,
   primaryButtonClass,
   secondaryButtonClass,
@@ -100,22 +103,31 @@ function historyDotClass(field: string): string {
 }
 
 type EditableFields = Partial<
-  Pick<IssueWithHistory, 'title' | 'description' | 'priority' | 'assignee' | 'status'>
+  Pick<
+    IssueWithHistory,
+    'title' | 'description' | 'priority' | 'assignee' | 'status' | 'result_url' | 'result_comment'
+  >
 >;
 
 export default function IssueDetailPage() {
   const { id = '' } = useParams();
+  const { user } = useAuth();
   const { data, loading, error, refetch } = useIssue(id);
   const { data: users, error: usersError } = useUsers();
   const { update } = useUpdateIssue(id);
+  const { deleteIssue } = useDeleteIssue(id);
+  const navigate = useNavigate();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<IssuePriority>('medium');
   const [assignee, setAssignee] = useState('');
   const [status, setStatus] = useState<IssueStatus>('todo');
+  const [resultUrl, setResultUrl] = useState('');
+  const [resultComment, setResultComment] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (data === null) {
@@ -127,6 +139,8 @@ export default function IssueDetailPage() {
     setPriority(data.priority);
     setAssignee(data.assignee ?? '');
     setStatus(data.status);
+    setResultUrl(data.result_url ?? '');
+    setResultComment(data.result_comment ?? '');
   }, [data]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -162,6 +176,24 @@ export default function IssueDetailPage() {
       body.status = status;
     }
 
+    if (resultUrl !== (data.result_url ?? '')) {
+      body.result_url = resultUrl.trim();
+    }
+
+    if (resultComment !== (data.result_comment ?? '')) {
+      body.result_comment = resultComment.trim();
+    }
+
+    if (status === 'review' || status === 'done') {
+      const effectiveResultUrl = body.result_url ?? data.result_url ?? '';
+      const effectiveResultComment = body.result_comment ?? data.result_comment ?? '';
+
+      if (effectiveResultUrl.trim() === '' || effectiveResultComment.trim() === '') {
+        setFormError('Для завершения задачи необходимо прикрепить ссылку и комментарий');
+        return;
+      }
+    }
+
     if (Object.keys(body).length === 0) {
       return;
     }
@@ -176,6 +208,24 @@ export default function IssueDetailPage() {
     }
 
     refetch();
+  }
+
+  async function handleDelete() {
+    if (!window.confirm('Вы уверены, что хотите удалить задачу?')) {
+      return;
+    }
+
+    setFormError(null);
+    setDeleting(true);
+    const result = await deleteIssue();
+    setDeleting(false);
+
+    if (!result.ok) {
+      setFormError(result.error);
+      return;
+    }
+
+    navigate('/');
   }
 
   if (loading && data === null) {
@@ -237,6 +287,12 @@ export default function IssueDetailPage() {
     );
   }
 
+  const isAuthor = user !== null && user.email === data.author_email;
+  const isAssignee =
+    user !== null && data.assignee !== null && user.email === data.assignee;
+  const canChangeStatus = isAuthor || isAssignee;
+  const canEditResult = isAuthor || isAssignee;
+
   const statusOptions: IssueStatus[] = [
     data.status,
     ...ALLOWED_TRANSITIONS[data.status],
@@ -252,9 +308,30 @@ export default function IssueDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Назад к задачам
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {isAuthor && (
+            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200">
+              Вы автор
+            </span>
+          )}
+          {isAssignee && (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200">
+              Вы исполнитель
+            </span>
+          )}
           <StatusBadge status={data.status} />
           <PriorityBadge priority={data.priority} />
+          {isAuthor && (
+            <button
+              type="button"
+              className={dangerButtonClass}
+              onClick={handleDelete}
+              disabled={deleting}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+              Удалить задачу
+            </button>
+          )}
         </div>
       </div>
 
@@ -285,7 +362,8 @@ export default function IssueDetailPage() {
               type="text"
               required
               maxLength={255}
-              className="w-full rounded-lg border-0 bg-transparent px-0 py-1 text-2xl font-bold tracking-tight text-slate-900 transition-colors placeholder:text-slate-400 focus:outline-none focus:ring-0"
+              disabled={!isAuthor}
+              className="w-full rounded-lg border-0 bg-transparent px-0 py-1 text-2xl font-bold tracking-tight text-slate-900 transition-colors placeholder:text-slate-400 focus:outline-none focus:ring-0 disabled:cursor-not-allowed disabled:text-slate-500"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -308,10 +386,58 @@ export default function IssueDetailPage() {
                   maxLength={5000}
                   rows={8}
                   placeholder="Добавьте контекст, критерии приёмки или заметки"
+                  disabled={!isAuthor}
                   className={`${inputClass} resize-y`}
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
                 />
+              </div>
+            </section>
+
+            <section className={`${cardClass} p-6`}>
+              <h2 className="text-lg font-semibold text-slate-900">Решение</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Заполняется исполнителем или автором задачи.
+              </p>
+
+              <div className="mt-4 space-y-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="issue-result-url"
+                    className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+                  >
+                    {fieldTranslations.result_url}
+                  </label>
+                  <input
+                    id="issue-result-url"
+                    type="url"
+                    maxLength={2048}
+                    placeholder="https://example.com/solution"
+                    disabled={!canEditResult}
+                    className={inputClass}
+                    value={resultUrl}
+                    onChange={(event) => setResultUrl(event.target.value)}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="issue-result-comment"
+                    className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
+                  >
+                    {fieldTranslations.result_comment}
+                  </label>
+                  <textarea
+                    id="issue-result-comment"
+                    rows={4}
+                    maxLength={5000}
+                    placeholder="Что было сделано"
+                    disabled={!canEditResult}
+                    className={`${inputClass} resize-y`}
+                    value={resultComment}
+                    onChange={(event) => setResultComment(event.target.value)}
+                  />
+                </div>
               </div>
             </section>
 
@@ -368,6 +494,7 @@ export default function IssueDetailPage() {
                   id="issue-status"
                   className={`${inputClass} appearance-none pr-10`}
                   value={status}
+                  disabled={!canChangeStatus}
                   onChange={(event) => setStatus(event.target.value as IssueStatus)}
                 >
                   {statusOptions.map((value) => (
@@ -395,6 +522,7 @@ export default function IssueDetailPage() {
                   id="issue-priority"
                   className={`${inputClass} appearance-none pr-10`}
                   value={priority}
+                  disabled={!isAuthor}
                   onChange={(event) => setPriority(event.target.value as IssuePriority)}
                 >
                   {PRIORITIES.map((value) => (
@@ -426,9 +554,9 @@ export default function IssueDetailPage() {
                 >
                   <option value="">Не назначен</option>
                   {users !== null &&
-                    users.map((user) => (
-                      <option key={user.id} value={user.email}>
-                        {user.email}
+                    users.map((userOption) => (
+                      <option key={userOption.id} value={userOption.email}>
+                        {userOption.email}
                       </option>
                     ))}
                 </select>

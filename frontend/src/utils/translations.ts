@@ -20,6 +20,8 @@ export const fieldTranslations: Record<string, string> = {
   status: 'Статус',
   priority: 'Приоритет',
   assignee: 'Исполнитель',
+  result_url: 'Ссылка на решение',
+  result_comment: 'Комментарий к решению',
 };
 
 export function formatDate(dateString: string): string {
@@ -46,10 +48,17 @@ const errorTranslations: Record<string, string> = {
   'invalid description': 'Некорректное описание',
   'invalid priority': 'Некорректный приоритет',
   'invalid status': 'Некорректный статус',
+  'invalid result_url': 'Некорректная ссылка на решение',
+  'invalid result_comment': 'Некорректный комментарий к решению',
   'assignee must be an existing user email': 'Исполнитель должен быть зарегистрированным пользователем',
   'issue not found': 'Задача не найдена',
   'status is unchanged': 'Статус не изменился',
   'invalid status transition': 'Недопустимый переход статуса',
+  'only author can edit issue details': 'Только автор может редактировать детали задачи',
+  'only assignee can change status': 'Только исполнитель может менять статус',
+  'only author can delete issue': 'Только автор может удалить задачу',
+  'only author or assignee can update result': 'Только автор или исполнитель может изменить решение',
+  'result_url and result_comment are required to complete the issue': 'Для завершения задачи необходимо прикрепить ссылку и комментарий',
   'no fields to update': 'Нет изменений для сохранения',
   'missing query': 'Введите поисковый запрос',
   'query too long': 'Слишком длинный запрос',

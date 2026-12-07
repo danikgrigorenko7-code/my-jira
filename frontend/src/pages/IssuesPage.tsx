@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -251,6 +252,12 @@ export default function IssuesPage() {
                       <p className="mt-1 text-xs text-slate-500">
                         Автор: {issue.author_email}
                       </p>
+                      {issue.status === 'done' && (
+                        <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-600">
+                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          Есть решение
+                        </p>
+                      )}
                       <p className="mt-0.5 text-xs text-slate-400 lg:hidden">
                         {formatDate(issue.updated_at)}
                       </p>

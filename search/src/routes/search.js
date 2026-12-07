@@ -59,6 +59,13 @@ router.get('/', requireAuth, async (req, res) => {
             },
           ],
           filter,
+          must_not: [
+            {
+              exists: {
+                field: 'deleted_at',
+              },
+            },
+          ],
         },
       },
     });
@@ -69,6 +76,8 @@ router.get('/', requireAuth, async (req, res) => {
       title: hit._source.title,
       status: hit._source.status,
       assignee: hit._source.assignee,
+      result_url: hit._source.result_url,
+      result_comment: hit._source.result_comment,
       score: hit._score,
     }));
 

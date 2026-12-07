@@ -21,6 +21,8 @@ export type Issue = {
   priority: 'low' | 'medium' | 'high' | 'critical';
   assignee: string | null;
   author_email: string;
+  result_url: string | null;
+  result_comment: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -43,6 +45,8 @@ export type SearchItem = {
   title: string;
   status: Issue['status'];
   assignee: string | null;
+  result_url: string | null;
+  result_comment: string | null;
   score: number;
 };
 

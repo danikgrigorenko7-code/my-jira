@@ -1,12 +1,12 @@
 const express = require('express');
 const requireAuth = require('../middleware/requireAuth');
 const { pool, query } = require('../db');
-const { indexIssue } = require('../searchClient');
+const { indexIssue, deleteIssueIndex } = require('../searchClient');
 
 const router = express.Router();
 
 const ISSUE_COLUMNS =
-  'id, project_id, title, description, status, priority, assignee, author_id, created_at, updated_at';
+  'id, project_id, title, description, status, priority, assignee, author_id, result_url, result_comment, deleted_at, created_at, updated_at';
 const ISSUE_SELECT = `
   SELECT issues.id,
          issues.project_id,
@@ -17,6 +17,9 @@ const ISSUE_SELECT = `
          issues.assignee,
          issues.author_id,
          users.email AS author_email,
+         issues.result_url,
+         issues.result_comment,
+         issues.deleted_at,
          issues.created_at,
          issues.updated_at
   FROM issues
@@ -25,7 +28,17 @@ const ISSUE_SELECT = `
 const HISTORY_COLUMNS =
   'id, issue_id, field, old_value, new_value, changed_by, changed_at';
 const PRIORITIES = ['low', 'medium', 'high', 'critical'];
-const PATCHABLE_FIELDS = ['title', 'description', 'priority', 'assignee', 'status'];
+const DETAIL_FIELDS = ['title', 'description', 'priority'];
+const RESULT_FIELDS = ['result_url', 'result_comment'];
+const PATCHABLE_FIELDS = [
+  'title',
+  'description',
+  'priority',
+  'assignee',
+  'status',
+  'result_url',
+  'result_comment',
+];
 
 router.use(requireAuth);
 
@@ -50,6 +63,26 @@ function isValidDescription(description) {
 
 function isValidPriority(priority) {
   return PRIORITIES.includes(priority);
+}
+
+function isValidResultUrl(resultUrl) {
+  return (
+    resultUrl === undefined ||
+    resultUrl === null ||
+    (typeof resultUrl === 'string' && resultUrl.length <= 2048)
+  );
+}
+
+function isValidResultComment(resultComment) {
+  return (
+    resultComment === undefined ||
+    resultComment === null ||
+    (typeof resultComment === 'string' && resultComment.length <= 5000)
+  );
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 function parsePositiveInteger(value, fallback) {
@@ -79,6 +112,29 @@ function asyncHandler(handler) {
 async function userExists(email) {
   const result = await query('SELECT id FROM users WHERE email = $1', [email]);
   return result.rowCount > 0;
+}
+
+function hasAnyField(fields, candidates) {
+  return fields.some((field) => candidates.includes(field));
+}
+
+function canEditDetails(req, issue) {
+  return req.user.id === issue.author_id;
+}
+
+function canChangeStatus(req, issue) {
+  if (issue.assignee === null || issue.assignee === '') {
+    return req.user.id === issue.author_id;
+  }
+
+  return req.user.id === issue.author_id || req.user.email === issue.assignee;
+}
+
+function canUpdateResult(req, issue) {
+  return (
+    req.user.id === issue.author_id ||
+    (issue.assignee !== null && issue.assignee !== '' && req.user.email === issue.assignee)
+  );
 }
 
 router.post(
@@ -160,7 +216,7 @@ router.post(
 router.get(
   '/',
   asyncHandler(async (req, res) => {
-    const conditions = [];
+    const conditions = ['issues.deleted_at IS NULL'];
     const params = [];
 
     if (req.query.project_id !== undefined) {
@@ -181,7 +237,7 @@ router.get(
       conditions.push(`issues.status = $${params.length}`);
     }
 
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where = `WHERE ${conditions.join(' AND ')}`;
     const limit = Math.min(parsePositiveInteger(req.query.limit, 20), 100);
     const offset = parseOffset(req.query.offset);
 
@@ -207,7 +263,7 @@ router.get(
       return res.status(404).json({ error: 'issue not found' });
     }
 
-    const issue = await query('SELECT id FROM issues WHERE id = $1', [id]);
+    const issue = await query('SELECT id FROM issues WHERE id = $1 AND deleted_at IS NULL', [id]);
 
     if (issue.rowCount === 0) {
       return res.status(404).json({ error: 'issue not found' });
@@ -241,7 +297,10 @@ router.get(
       return res.status(404).json({ error: 'issue not found' });
     }
 
-    const issueResult = await query(`${ISSUE_SELECT} WHERE issues.id = $1`, [id]);
+    const issueResult = await query(
+      `${ISSUE_SELECT} WHERE issues.id = $1 AND issues.deleted_at IS NULL`,
+      [id]
+    );
 
     if (issueResult.rowCount === 0) {
       return res.status(404).json({ error: 'issue not found' });
@@ -293,6 +352,14 @@ router.patch(
       return res.status(422).json({ error: 'invalid status' });
     }
 
+    if (fields.includes('result_url') && !isValidResultUrl(body.result_url)) {
+      return res.status(422).json({ error: 'invalid result_url' });
+    }
+
+    if (fields.includes('result_comment') && !isValidResultComment(body.result_comment)) {
+      return res.status(422).json({ error: 'invalid result_comment' });
+    }
+
     let assigneeValue = null;
 
     if (fields.includes('assignee') && body.assignee !== null) {
@@ -310,7 +377,7 @@ router.patch(
       await client.query('BEGIN');
 
       const currentResult = await client.query(
-        `SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = $1 FOR UPDATE`,
+        `SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
         [id]
       );
 
@@ -321,10 +388,41 @@ router.patch(
 
       const current = currentResult.rows[0];
 
+      if (hasAnyField(fields, DETAIL_FIELDS) && !canEditDetails(req, current)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'only author can edit issue details' });
+      }
+
+      if (fields.includes('status') && !canChangeStatus(req, current)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'only assignee can change status' });
+      }
+
+      if (hasAnyField(fields, RESULT_FIELDS) && !canUpdateResult(req, current)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'only author or assignee can update result' });
+      }
+
       if (fields.includes('status')) {
         if (body.status === current.status) {
           await client.query('ROLLBACK');
           return res.status(422).json({ error: 'status is unchanged' });
+        }
+
+        if (body.status === 'review' || body.status === 'done') {
+          const resultUrl = fields.includes('result_url')
+            ? body.result_url
+            : current.result_url;
+          const resultComment = fields.includes('result_comment')
+            ? body.result_comment
+            : current.result_comment;
+
+          if (!isNonEmptyString(resultUrl) || !isNonEmptyString(resultComment)) {
+            await client.query('ROLLBACK');
+            return res.status(422).json({
+              error: 'result_url and result_comment are required to complete the issue',
+            });
+          }
         }
 
         const transition = await client.query(
@@ -380,12 +478,53 @@ router.patch(
       client.release();
     }
 
-    const issueResult = await query(`${ISSUE_SELECT} WHERE issues.id = $1`, [id]);
+    const issueResult = await query(
+      `${ISSUE_SELECT} WHERE issues.id = $1 AND issues.deleted_at IS NULL`,
+      [id]
+    );
     issue = issueResult.rows[0];
 
     await indexIssue(issue);
 
     return res.status(200).json(issue);
+  })
+);
+
+router.delete(
+  '/:id',
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+
+    if (!isUuid(id)) {
+      return res.status(404).json({ error: 'issue not found' });
+    }
+
+    const issueResult = await query(
+      `SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = $1 AND deleted_at IS NULL`,
+      [id]
+    );
+
+    if (issueResult.rowCount === 0) {
+      return res.status(404).json({ error: 'issue not found' });
+    }
+
+    const issue = issueResult.rows[0];
+
+    if (req.user.id !== issue.author_id) {
+      return res.status(403).json({ error: 'only author can delete issue' });
+    }
+
+    const deletedResult = await query(
+      `UPDATE issues SET deleted_at = now() WHERE id = $1 RETURNING ${ISSUE_COLUMNS}`,
+      [id]
+    );
+
+    const deletedIssue = deletedResult.rows[0];
+
+    await indexIssue(deletedIssue);
+    await deleteIssueIndex(id);
+
+    return res.status(204).end();
   })
 );
 

@@ -145,12 +145,25 @@ docker compose exec search wget -qO- http://localhost:3001/health
 | priority | text | Приоритет задачи |
 | assignee | text | Электронная почта исполнителя |
 | author_id | uuid | Ссылка на пользователя-автора |
+| result_url | text | Ссылка на решение задачи |
+| result_comment | text | Комментарий к решению |
+| deleted_at | timestamptz | Дата мягкого удаления, NULL для активных задач |
 | created_at | timestamptz | Дата создания |
 | updated_at | timestamptz | Дата последнего обновления |
 
 Поле author_id добавлено миграцией backend/src/migrations/1700000000002_add_issue_author.sql. Существующие задачи заполняются первым найденным пользователем по created_at и email, после чего поле получает ограничение NOT NULL.
 
+Поля result_url, result_comment и deleted_at добавлены миграцией backend/src/migrations/1700000000003_add_issue_results_and_delete.sql. Задачи не удаляются физически: при удалении заполняется deleted_at, а задача перестаёт возвращаться API и поиском.
+
 Поле author_email не хранится в таблице issues. Оно вычисляется при чтении задачи через JOIN с таблицей users и возвращается API.
+
+## Правила доступа к задачам
+
+- Редактировать название, описание и приоритет может только автор задачи.
+- Менять статус может автор или исполнитель. Если исполнитель не назначен, статус меняет только автор.
+- Заполнять ссылку на решение и комментарий к решению может автор или исполнитель.
+- Перевести задачу в статусы review или done можно только при заполненных result_url и result_comment.
+- Удалять задачу может только автор. Удаление мягкое: задача остаётся в базе, но скрывается из списков, карточки и поиска.
 
 ### workflow_transitions
 
@@ -215,6 +228,7 @@ docker compose exec search wget -qO- http://localhost:3001/health
 | GET | /api/issues | Список задач с фильтрами project_id, status, limit и offset |
 | GET | /api/issues/:id | Получение задачи с последней историей изменений |
 | PATCH | /api/issues/:id | Обновление полей задачи и применение перехода статуса |
+| DELETE | /api/issues/:id | Мягкое удаление задачи автором |
 | GET | /api/issues/:id/history | Пагинированная история изменений задачи |
 | GET | /api/search | Полнотекстовый поиск с параметрами q, status, limit и offset |
 
@@ -233,7 +247,9 @@ docker compose exec search wget -qO- http://localhost:3001/health
 
 ### Поля задачи в ответах API
 
-POST /api/issues, GET /api/issues и GET /api/issues/:id возвращают поля author_id и author_email. Поле author_id записывается из текущего пользователя при создании задачи. Поле author_email вычисляется через JOIN с users.
+POST /api/issues, GET /api/issues и GET /api/issues/:id возвращают поля author_id, author_email, result_url, result_comment и deleted_at. Поле author_id записывается из текущего пользователя при создании задачи. Поле author_email вычисляется через JOIN с users.
+
+Поля result_url и result_comment заполняются автором или исполнителем. Они обязательны при переводе задачи в статусы review и done. Активные задачи возвращаются с deleted_at равным null.
 
 При PATCH /api/issues/:id поле author_id изменить нельзя: оно отсутствует в списке разрешённых полей. Если в теле запроса передан только author_id, API возвращает HTTP 422 с ошибкой no fields to update.
 
@@ -323,6 +339,9 @@ curl -i -b /tmp/author-cookies.txt http://localhost/api/issues/ISSUE_ID
   "assignee": "colleague@example.com",
   "author_id": "AUTHOR_ID",
   "author_email": "a@b.com",
+  "result_url": null,
+  "result_comment": null,
+  "deleted_at": null,
   "created_at": "2026-01-01T00:00:00.000Z",
   "updated_at": "2026-01-01T00:00:00.000Z",
   "history": [
@@ -365,6 +384,24 @@ curl -i -b /tmp/author-cookies.txt "http://localhost/api/issues?project_id=PROJE
 curl -i -b /tmp/author-cookies.txt -X PATCH http://localhost/api/issues/ISSUE_ID \
   -H "Content-Type: application/json" \
   -d '{"status":"in_progress"}'
+```
+
+### Заполнение решения и перевод в review
+
+Заполните ссылку и комментарий к решению и переведите задачу из in_progress в review. Ожидаемый результат — HTTP 200 с заполненными result_url и result_comment. Если хотя бы одно поле пустое, API возвращает HTTP 422.
+
+```bash
+curl -i -b /tmp/assignee-cookies.txt -X PATCH http://localhost/api/issues/ISSUE_ID \
+  -H "Content-Type: application/json" \
+  -d '{"status":"review","result_url":"https://example.com/solution","result_comment":"Что было сделано"}'
+```
+
+### Мягкое удаление задачи
+
+Удалить задачу может только автор. Ожидаемый результат — HTTP 204. Последующий GET /api/issues/:id возвращает HTTP 404, задача пропадает из списка и поиска, но остаётся в PostgreSQL с заполненным deleted_at.
+
+```bash
+curl -i -b /tmp/author-cookies.txt -X DELETE http://localhost/api/issues/ISSUE_ID
 ```
 
 ### История изменений
@@ -419,8 +456,8 @@ curl -i -b /tmp/author-cookies.txt -c /tmp/author-cookies.txt -X POST http://loc
 - Если сервис поиска недоступен, новая задача не попадает в поисковый индекс. При этом задача сохраняется в PostgreSQL.
 - Переходы статусов захардкожены на клиенте и на бэкенде, а также хранятся в таблице workflow_transitions. Если менять правила перехода, нужно обновлять и базу данных, и код фронтенда.
 - Nginx разрешает имя хоста search при запуске. После пересоздания контейнера search командой docker compose up --build search нужно перезапустить frontend, чтобы избежать временного ответа 502.
-- Ролей и прав доступа нет. Любой аутентифицированный пользователь может создавать проекты и задачи и менять статусы задач.
-- Проекты и задачи нельзя удалить.
+- Права доступа проверяются по автору и исполнителю задачи. Глобальных ролей и администраторов нет.
+- Проекты нельзя удалить. Задачи удаляются мягко: запись остаётся в PostgreSQL с заполненным deleted_at.
 - Задачи не поддерживают комментарии.
 - Проекты не пагинируются. GET /api/projects возвращает все проекты.
 - Исполнитель хранится как email-строка. Отдельные профили пользователей, имена и аватары не предусмотрены.
@@ -431,7 +468,8 @@ curl -i -b /tmp/author-cookies.txt -c /tmp/author-cookies.txt -X POST http://loc
 - При изменении зависимостей обновляйте lock-файлы командой npm install --package-lock-only в каталоге backend, frontend или search.
 - Фронтенд собирается внутри Docker. Запуск Vite локально без Docker не поддерживается, поскольку Nginx проксирует /api/ на бэкенд.
 - Миграция 1700000000002_add_issue_author.sql добавляет author_id, заполняет существующие задачи первым пользователем и устанавливает NOT NULL. Если в базе есть задачи, но нет ни одного пользователя, миграция завершится ошибкой.
-- Elasticsearch получает полный объект задачи при создании и обновлении, включая author_email. Поисковый запрос использует поля title, description и assignee.
+- Elasticsearch получает полный объект задачи при создании и обновлении, включая author_email, result_url, result_comment и deleted_at. Поисковый запрос использует поля title, description и assignee, а также исключает документы с заполненным deleted_at.
+- При мягком удалении задача сначала переиндексируется с deleted_at, затем документ удаляется из индекса. Если удаление из Elasticsearch не удалось, фильтр must_not не покажет задачу в поиске.
 - Автоматизированные тесты в репозитории не предусмотрены.
 
 ## Структура репозитория

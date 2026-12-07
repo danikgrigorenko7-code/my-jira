@@ -333,7 +333,12 @@ export function useCreateIssue() {
 
 export function useUpdateIssue(id: string) {
   async function update(
-    body: Partial<Pick<Issue, 'title' | 'description' | 'priority' | 'assignee' | 'status'>>
+    body: Partial<
+      Pick<
+        Issue,
+        'title' | 'description' | 'priority' | 'assignee' | 'status' | 'result_url' | 'result_comment'
+      >
+    >
   ): Promise<ApiResult<Issue>> {
     return request<Issue>(`/issues/${encodeURIComponent(id)}`, 'Не удалось сохранить задачу', {
       method: 'PATCH',
@@ -342,4 +347,29 @@ export function useUpdateIssue(id: string) {
   }
 
   return { update };
+}
+
+export function useDeleteIssue(id: string) {
+  async function deleteIssue(): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const response = await apiFetch(`/issues/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+
+      if (response.status === 401) {
+        redirectToLogin();
+        return { ok: false, error: 'Требуется авторизация' };
+      }
+
+      if (!response.ok) {
+        return { ok: false, error: await readError(response, 'Не удалось удалить задачу') };
+      }
+
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'Ошибка сети' };
+    }
+  }
+
+  return { deleteIssue };
 }
