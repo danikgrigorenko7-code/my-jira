@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState, type ReactNode } from 'react';
 import { apiFetch } from '../api/client';
+import { translateApiError } from '../utils/translations';
 
 export type User = {
   id: string;
@@ -30,7 +31,7 @@ async function readError(response: Response, fallback: string) {
     const data = (await response.json()) as { error?: unknown };
 
     if (typeof data.error === 'string') {
-      return data.error;
+      return translateApiError(data.error);
     }
   } catch {
     return fallback;
@@ -68,7 +69,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           return;
         }
 
-        console.warn('auth check failed');
+        console.warn('Не удалось проверить авторизацию');
         setUser(null);
         setStatus('anonymous');
       }
@@ -95,9 +96,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return { ok: true };
       }
 
-      return { ok: false, error: await readError(response, 'login failed') };
+      return { ok: false, error: await readError(response, 'Не удалось войти') };
     } catch {
-      return { ok: false, error: 'network error' };
+      return { ok: false, error: 'Ошибка сети' };
     }
   }
 
@@ -115,9 +116,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         return { ok: true };
       }
 
-      return { ok: false, error: await readError(response, 'register failed') };
+      return { ok: false, error: await readError(response, 'Не удалось зарегистрироваться') };
     } catch {
-      return { ok: false, error: 'network error' };
+      return { ok: false, error: 'Ошибка сети' };
     }
   }
 
@@ -125,7 +126,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch {
-      console.warn('logout failed');
+      console.warn('Не удалось выполнить выход');
     }
 
     setUser(null);

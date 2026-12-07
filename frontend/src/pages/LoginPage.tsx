@@ -30,9 +30,9 @@ export default function LoginPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Login</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Вход</h1>
         <p className="text-sm text-slate-500">
-          Welcome back. Enter your credentials to continue.
+          С возвращением. Введите данные для входа.
         </p>
       </div>
 
@@ -41,7 +41,7 @@ export default function LoginPage() {
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="space-y-1.5">
           <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-            Email
+            Электронная почта
           </label>
           <input
             id="email"
@@ -56,7 +56,7 @@ export default function LoginPage() {
         </div>
         <div className="space-y-1.5">
           <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-            Password
+            Пароль
           </label>
           <input
             id="password"
@@ -64,24 +64,24 @@ export default function LoginPage() {
             required
             autoComplete="current-password"
             className={inputClass}
-            placeholder="Enter your password"
+            placeholder="Введите пароль"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
         <button type="submit" className={`${primaryButtonClass} w-full py-2.5`}>
           <LogIn className="h-4 w-4" aria-hidden="true" />
-          Login
+          Войти
         </button>
       </form>
 
       <p className="text-center text-sm text-slate-500">
-        Don't have an account?{' '}
+        Нет аккаунта?{' '}
         <Link
           to="/register"
           className="rounded font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
-          Register
+          Зарегистрироваться
         </Link>
       </p>
     </div>

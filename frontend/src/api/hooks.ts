@@ -6,7 +6,9 @@ import type {
   Paginated,
   Project,
   SearchItem,
+  User,
 } from './types';
+import { translateApiError } from '../utils/translations';
 
 type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -30,7 +32,7 @@ async function readError(response: Response, fallback: string): Promise<string> 
     const data = (await response.json()) as { error?: unknown };
 
     if (typeof data.error === 'string') {
-      return data.error;
+      return translateApiError(data.error);
     }
   } catch {
     return fallback;
@@ -54,7 +56,7 @@ async function request<T>(
 
     if (response.status === 401) {
       redirectToLogin();
-      return { ok: false, error: 'unauthorized' };
+      return { ok: false, error: 'Требуется авторизация' };
     }
 
     if (!response.ok) {
@@ -64,7 +66,7 @@ async function request<T>(
     const data = (await response.json()) as T;
     return { ok: true, data };
   } catch {
-    return { ok: false, error: 'network error' };
+    return { ok: false, error: 'Ошибка сети' };
   }
 }
 
@@ -80,7 +82,7 @@ export function useProjects() {
     setLoading(true);
     setError(null);
 
-    void request<Project[]>('/projects', 'failed to load projects').then((result) => {
+    void request<Project[]>('/projects', 'Не удалось загрузить проекты').then((result) => {
       if (cancelled) {
         return;
       }
@@ -126,7 +128,7 @@ export function useIssues(filters: {
 
     const path = `/issues${buildQuery({ project_id, status, limit, offset })}`;
 
-    void request<Paginated<Issue>>(path, 'failed to load issues').then((result) => {
+    void request<Paginated<Issue>>(path, 'Не удалось загрузить задачи').then((result) => {
       if (cancelled) {
         return;
       }
@@ -176,7 +178,7 @@ export function useIssue(id: string) {
 
     void request<IssueWithHistory>(
       `/issues/${encodeURIComponent(id)}`,
-      'failed to load issue'
+      'Не удалось загрузить задачу'
     ).then((result) => {
       if (cancelled) {
         return;
@@ -233,7 +235,7 @@ export function useSearch(
 
     const path = `/search${buildQuery({ q: query, status, limit, offset })}`;
 
-    void request<Paginated<SearchItem>>(path, 'search failed').then((result) => {
+    void request<Paginated<SearchItem>>(path, 'Не удалось выполнить поиск').then((result) => {
       if (cancelled) {
         return;
       }
@@ -259,13 +261,51 @@ export function useSearch(
   return { data, loading, error, refetch };
 }
 
+export function useUsers() {
+  const [data, setData] = useState<User[] | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [version, setVersion] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    setLoading(true);
+    setError(null);
+
+    void request<User[]>('/users', 'Не удалось загрузить пользователей').then((result) => {
+      if (cancelled) {
+        return;
+      }
+
+      if (result.ok) {
+        setData(result.data);
+      } else {
+        setError(result.error);
+      }
+
+      setLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [version]);
+
+  function refetch() {
+    setVersion((value) => value + 1);
+  }
+
+  return { data, loading, error, refetch };
+}
+
 export function useCreateProject() {
   async function create(body: {
     key: string;
     name: string;
     description?: string;
   }): Promise<ApiResult<Project>> {
-    return request<Project>('/projects', 'failed to create project', {
+    return request<Project>('/projects', 'Не удалось создать проект', {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -282,7 +322,7 @@ export function useCreateIssue() {
     priority?: string;
     assignee?: string;
   }): Promise<ApiResult<Issue>> {
-    return request<Issue>('/issues', 'failed to create issue', {
+    return request<Issue>('/issues', 'Не удалось создать задачу', {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -295,7 +335,7 @@ export function useUpdateIssue(id: string) {
   async function update(
     body: Partial<Pick<Issue, 'title' | 'description' | 'priority' | 'assignee' | 'status'>>
   ): Promise<ApiResult<Issue>> {
-    return request<Issue>(`/issues/${encodeURIComponent(id)}`, 'failed to update issue', {
+    return request<Issue>(`/issues/${encodeURIComponent(id)}`, 'Не удалось сохранить задачу', {
       method: 'PATCH',
       body: JSON.stringify(body),
     });

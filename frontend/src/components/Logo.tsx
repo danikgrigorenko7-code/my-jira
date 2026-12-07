@@ -11,7 +11,7 @@ export default function Logo({ size = 32 }: LogoProps) {
         viewBox="0 0 40 40"
         fill="none"
         role="img"
-        aria-label="my-jira logo"
+        aria-label="Логотип my-jira"
         className="shrink-0"
       >
         <defs>

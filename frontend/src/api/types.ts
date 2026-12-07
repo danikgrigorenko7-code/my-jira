@@ -1,3 +1,8 @@
+export type User = {
+  id: string;
+  email: string;
+};
+
 export type Project = {
   id: string;
   key: string;
@@ -15,6 +20,7 @@ export type Issue = {
   status: 'todo' | 'in_progress' | 'review' | 'done';
   priority: 'low' | 'medium' | 'high' | 'critical';
   assignee: string | null;
+  author_email: string;
   created_at: string;
   updated_at: string;
 };

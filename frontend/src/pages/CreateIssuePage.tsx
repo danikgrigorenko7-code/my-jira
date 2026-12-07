@@ -1,23 +1,24 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, FolderKanban, Plus } from 'lucide-react';
-import { useCreateIssue, useProjects } from '../api/hooks';
+import { useCreateIssue, useProjects, useUsers } from '../api/hooks';
 import type { IssuePriority } from '../api/types';
 import {
   EmptyState,
   ErrorAlert,
   FormSkeleton,
-  PRIORITY_LABELS,
   cardClass,
   inputClass,
   primaryButtonClass,
   secondaryButtonClass,
 } from '../components/ui';
+import { priorityTranslations } from '../utils/translations';
 
 const PRIORITIES: IssuePriority[] = ['low', 'medium', 'high', 'critical'];
 
 export default function CreateIssuePage() {
   const { data: projects, loading, error } = useProjects();
+  const { data: users, error: usersError } = useUsers();
   const { create } = useCreateIssue();
   const navigate = useNavigate();
 
@@ -81,14 +82,14 @@ export default function CreateIssuePage() {
           className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to issues
+          Назад к задачам
         </Link>
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Create issue
+            Создать задачу
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Add a new item to one of your projects.
+            Добавьте новую задачу в один из ваших проектов.
           </p>
         </div>
       </div>
@@ -100,12 +101,12 @@ export default function CreateIssuePage() {
       {!loading && error === null && projects !== null && !hasProjects && (
         <EmptyState
           icon={FolderKanban}
-          title="No projects yet"
-          description="Create a project first, then add issues to it."
+          title="Проектов пока нет"
+          description="Сначала создайте проект, затем добавьте в него задачи."
           action={
             <Link className={primaryButtonClass} to="/">
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Create a project
+              Создать проект
             </Link>
           }
         />
@@ -114,6 +115,7 @@ export default function CreateIssuePage() {
       {!loading && error === null && hasProjects && (
         <form className={`${cardClass} space-y-5 p-6`} onSubmit={handleSubmit}>
           {formError !== null && <ErrorAlert message={formError} />}
+          {usersError !== null && <ErrorAlert message={usersError} />}
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -121,7 +123,7 @@ export default function CreateIssuePage() {
                 htmlFor="issue-project"
                 className="block text-sm font-medium text-slate-700"
               >
-                Project
+                Проект
               </label>
               <div className="relative">
                 <select
@@ -149,7 +151,7 @@ export default function CreateIssuePage() {
                 htmlFor="issue-priority"
                 className="block text-sm font-medium text-slate-700"
               >
-                Priority
+                Приоритет
               </label>
               <div className="relative">
                 <select
@@ -160,7 +162,7 @@ export default function CreateIssuePage() {
                 >
                   {PRIORITIES.map((value) => (
                     <option key={value} value={value}>
-                      {PRIORITY_LABELS[value]}
+                      {priorityTranslations[value]}
                     </option>
                   ))}
                 </select>
@@ -176,14 +178,14 @@ export default function CreateIssuePage() {
                 htmlFor="issue-title"
                 className="block text-sm font-medium text-slate-700"
               >
-                Title
+                Название
               </label>
               <input
                 id="issue-title"
                 type="text"
                 required
                 maxLength={255}
-                placeholder="Short summary of the issue"
+                placeholder="Краткое описание задачи"
                 className={inputClass}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -195,13 +197,13 @@ export default function CreateIssuePage() {
                 htmlFor="issue-description"
                 className="block text-sm font-medium text-slate-700"
               >
-                Description
+                Описание
               </label>
               <textarea
                 id="issue-description"
                 maxLength={5000}
                 rows={6}
-                placeholder="Add context, steps to reproduce, or expected behavior"
+                placeholder="Добавьте контекст, шаги воспроизведения или ожидаемое поведение"
                 className={`${inputClass} resize-y`}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
@@ -213,22 +215,34 @@ export default function CreateIssuePage() {
                 htmlFor="issue-assignee"
                 className="block text-sm font-medium text-slate-700"
               >
-                Assignee
+                Исполнитель
               </label>
-              <input
-                id="issue-assignee"
-                type="email"
-                placeholder="teammate@example.com"
-                className={inputClass}
-                value={assignee}
-                onChange={(event) => setAssignee(event.target.value)}
-              />
+              <div className="relative">
+                <select
+                  id="issue-assignee"
+                  className={`${inputClass} appearance-none pr-10`}
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value)}
+                >
+                  <option value="">Не назначен</option>
+                  {users !== null &&
+                    users.map((user) => (
+                      <option key={user.id} value={user.email}>
+                        {user.email}
+                      </option>
+                    ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
             </div>
           </div>
 
           <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-5 sm:flex-row sm:justify-end">
             <Link className={secondaryButtonClass} to="/">
-              Cancel
+              Отмена
             </Link>
             <button
               className={`${primaryButtonClass} px-6 py-2.5`}
@@ -236,7 +250,7 @@ export default function CreateIssuePage() {
               disabled={saving}
             >
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Create
+              Создать
             </button>
           </div>
         </form>

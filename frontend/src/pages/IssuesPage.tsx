@@ -15,7 +15,6 @@ import {
   EmptyState,
   ErrorAlert,
   PriorityBadge,
-  STATUS_LABELS,
   StatusBadge,
   TableSkeleton,
   cardClass,
@@ -23,6 +22,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from '../components/ui';
+import { formatDate, statusTranslations } from '../utils/translations';
 
 const LIMIT = 20;
 
@@ -89,9 +89,9 @@ export default function IssuesPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Issues</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Задачи</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Track work across all of your projects.
+            Отслеживайте работу по всем вашим проектам.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -104,11 +104,11 @@ export default function IssuesPage() {
             }}
           >
             <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            Create project
+            Создать проект
           </button>
           <Link className={primaryButtonClass} to="/issues/new">
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Create issue
+            Создать задачу
           </Link>
         </div>
       </div>
@@ -122,7 +122,7 @@ export default function IssuesPage() {
               htmlFor="project-filter"
               className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
             >
-              Project
+              Проект
             </label>
             <div className="relative">
               <select
@@ -134,7 +134,7 @@ export default function IssuesPage() {
                   setOffset(0);
                 }}
               >
-                <option value="">All projects</option>
+                <option value="">Все проекты</option>
                 {projects !== null &&
                   projects.map((project) => (
                     <option key={project.id} value={project.id}>
@@ -154,7 +154,7 @@ export default function IssuesPage() {
               htmlFor="status-filter"
               className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
             >
-              Status
+              Статус
             </label>
             <div className="relative">
               <select
@@ -166,10 +166,10 @@ export default function IssuesPage() {
                   setOffset(0);
                 }}
               >
-                <option value="">All statuses</option>
+                <option value="">Все статусы</option>
                 {STATUSES.map((value) => (
                   <option key={value} value={value}>
-                    {STATUS_LABELS[value]}
+                    {statusTranslations[value]}
                   </option>
                 ))}
               </select>
@@ -189,12 +189,12 @@ export default function IssuesPage() {
       {!loading && error === null && data !== null && data.items.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No issues found"
-          description="Create your first issue or adjust the filters to see more results."
+          title="Задач пока нет"
+          description="Создайте первую задачу или измените фильтры, чтобы увидеть больше результатов."
           action={
             <Link className={primaryButtonClass} to="/issues/new">
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Create first issue
+              Создать первую задачу
             </Link>
           }
         />
@@ -210,31 +210,31 @@ export default function IssuesPage() {
                     scope="col"
                     className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
                   >
-                    Title
+                    Название
                   </th>
                   <th
                     scope="col"
                     className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
                   >
-                    Status
+                    Статус
                   </th>
                   <th
                     scope="col"
                     className="px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
                   >
-                    Priority
+                    Приоритет
                   </th>
                   <th
                     scope="col"
                     className="hidden px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 md:table-cell"
                   >
-                    Assignee
+                    Исполнитель
                   </th>
                   <th
                     scope="col"
                     className="hidden px-6 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 lg:table-cell"
                   >
-                    Updated
+                    Обновлено
                   </th>
                 </tr>
               </thead>
@@ -248,8 +248,11 @@ export default function IssuesPage() {
                       >
                         {issue.title}
                       </Link>
-                      <p className="mt-1 text-xs text-slate-500 lg:hidden">
-                        {new Date(issue.updated_at).toLocaleString()}
+                      <p className="mt-1 text-xs text-slate-500">
+                        Автор: {issue.author_email}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-400 lg:hidden">
+                        {formatDate(issue.updated_at)}
                       </p>
                     </td>
                     <td className="whitespace-nowrap px-6 py-4">
@@ -260,13 +263,13 @@ export default function IssuesPage() {
                     </td>
                     <td className="hidden whitespace-nowrap px-6 py-4 text-slate-600 md:table-cell">
                       {issue.assignee === null ? (
-                        <span className="text-slate-400">Unassigned</span>
+                        <span className="text-slate-400">Не назначен</span>
                       ) : (
                         issue.assignee
                       )}
                     </td>
                     <td className="hidden whitespace-nowrap px-6 py-4 text-slate-500 lg:table-cell">
-                      {new Date(issue.updated_at).toLocaleString()}
+                      {formatDate(issue.updated_at)}
                     </td>
                   </tr>
                 ))}
@@ -279,7 +282,7 @@ export default function IssuesPage() {
       {data !== null && data.total > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-500">
-            {`Showing ${offset + 1}-${offset + data.items.length} of ${data.total}`}
+            {`Показано ${offset + 1}-${offset + data.items.length} из ${data.total}`}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -289,7 +292,7 @@ export default function IssuesPage() {
               onClick={() => setOffset((value) => Math.max(0, value - LIMIT))}
             >
               <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              Prev
+              Назад
             </button>
             <button
               className={secondaryButtonClass}
@@ -297,7 +300,7 @@ export default function IssuesPage() {
               disabled={offset + LIMIT >= data.total}
               onClick={() => setOffset((value) => value + LIMIT)}
             >
-              Next
+              Вперёд
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -318,15 +321,15 @@ export default function IssuesPage() {
                   id="create-project-title"
                   className="text-lg font-semibold text-slate-900"
                 >
-                  Create project
+                  Создать проект
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Group related issues under a short key.
+                  Объедините связанные задачи под коротким ключом.
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close create project dialog"
+                aria-label="Закрыть окно создания проекта"
                 onClick={cancelCreateProject}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 active:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
@@ -342,7 +345,7 @@ export default function IssuesPage() {
                   htmlFor="project-key"
                   className="block text-sm font-medium text-slate-700"
                 >
-                  Key
+                  Ключ
                 </label>
                 <input
                   id="project-key"
@@ -356,7 +359,7 @@ export default function IssuesPage() {
                   onChange={(event) => setProjectKey(event.target.value.toUpperCase())}
                 />
                 <p className="text-xs text-slate-500">
-                  2 to 10 uppercase letters or digits.
+                  От 2 до 10 заглавных латинских букв или цифр.
                 </p>
               </div>
 
@@ -365,14 +368,14 @@ export default function IssuesPage() {
                   htmlFor="project-name"
                   className="block text-sm font-medium text-slate-700"
                 >
-                  Name
+                  Название
                 </label>
                 <input
                   id="project-name"
                   type="text"
                   required
                   maxLength={255}
-                  placeholder="First project"
+                  placeholder="Первый проект"
                   className={inputClass}
                   value={projectName}
                   onChange={(event) => setProjectName(event.target.value)}
@@ -384,13 +387,13 @@ export default function IssuesPage() {
                   htmlFor="project-description"
                   className="block text-sm font-medium text-slate-700"
                 >
-                  Description
+                  Описание
                 </label>
                 <textarea
                   id="project-description"
                   maxLength={2000}
                   rows={3}
-                  placeholder="What is this project about?"
+                  placeholder="О чём этот проект?"
                   className={`${inputClass} resize-y`}
                   value={projectDescription}
                   onChange={(event) => setProjectDescription(event.target.value)}
@@ -403,10 +406,10 @@ export default function IssuesPage() {
                   type="button"
                   onClick={cancelCreateProject}
                 >
-                  Cancel
+                  Отмена
                 </button>
                 <button className={primaryButtonClass} type="submit" disabled={saving}>
-                  Save
+                  Сохранить
                 </button>
               </div>
             </form>

@@ -127,4 +127,15 @@ router.get('/me', requireAuth, (req, res) => {
   return res.status(200).json({ id: req.user.id, email: req.user.email });
 });
 
-module.exports = router;
+const usersRouter = express.Router();
+
+usersRouter.get(
+  '/users',
+  requireAuth,
+  asyncHandler(async (req, res) => {
+    const result = await query('SELECT id, email FROM users ORDER BY email ASC');
+    return res.status(200).json(result.rows);
+  })
+);
+
+module.exports = { authRouter: router, usersRouter };

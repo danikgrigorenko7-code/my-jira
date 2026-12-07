@@ -28,8 +28,8 @@ export default function RegisterPage() {
   return (
     <div className="space-y-6">
       <div className="space-y-1 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Register</h1>
-        <p className="text-sm text-slate-500">Create an account to start tracking work.</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Регистрация</h1>
+        <p className="text-sm text-slate-500">Создайте аккаунт, чтобы начать отслеживать работу.</p>
       </div>
 
       {error !== null && <ErrorAlert message={error} />}
@@ -37,7 +37,7 @@ export default function RegisterPage() {
       <form className="space-y-5" onSubmit={handleSubmit}>
         <div className="space-y-1.5">
           <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-            Email
+            Электронная почта
           </label>
           <input
             id="email"
@@ -52,7 +52,7 @@ export default function RegisterPage() {
         </div>
         <div className="space-y-1.5">
           <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-            Password
+            Пароль
           </label>
           <input
             id="password"
@@ -60,24 +60,24 @@ export default function RegisterPage() {
             required
             autoComplete="new-password"
             className={inputClass}
-            placeholder="Create a password"
+            placeholder="Придумайте пароль"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
         </div>
         <button type="submit" className={`${primaryButtonClass} w-full py-2.5`}>
           <UserPlus className="h-4 w-4" aria-hidden="true" />
-          Register
+          Зарегистрироваться
         </button>
       </form>
 
       <p className="text-center text-sm text-slate-500">
-        Already have an account?{' '}
+        Уже есть аккаунт?{' '}
         <Link
           to="/login"
           className="rounded font-semibold text-indigo-600 transition-colors hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
-          Login
+          Войти
         </Link>
       </p>
     </div>

@@ -19,7 +19,7 @@ export default function PublicLayout() {
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-indigo-100">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="h-8 w-8 animate-spin text-indigo-600" aria-hidden="true" />
-          <span className="text-sm text-slate-500">Loading</span>
+          <span className="text-sm text-slate-500">Загрузка</span>
         </div>
       </div>
     );
@@ -48,7 +48,7 @@ export default function PublicLayout() {
           <Outlet />
         </div>
         <p className="mt-6 text-center text-xs text-slate-500">
-          Simple issue tracking for focused teams
+          Простой трекер задач для команд
         </p>
       </div>
     </div>

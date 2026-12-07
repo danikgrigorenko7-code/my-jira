@@ -6,7 +6,22 @@ const { indexIssue } = require('../searchClient');
 const router = express.Router();
 
 const ISSUE_COLUMNS =
-  'id, project_id, title, description, status, priority, assignee, created_at, updated_at';
+  'id, project_id, title, description, status, priority, assignee, author_id, created_at, updated_at';
+const ISSUE_SELECT = `
+  SELECT issues.id,
+         issues.project_id,
+         issues.title,
+         issues.description,
+         issues.status,
+         issues.priority,
+         issues.assignee,
+         issues.author_id,
+         users.email AS author_email,
+         issues.created_at,
+         issues.updated_at
+  FROM issues
+  JOIN users ON issues.author_id = users.id
+`;
 const HISTORY_COLUMNS =
   'id, issue_id, field, old_value, new_value, changed_by, changed_at';
 const PRIORITIES = ['low', 'medium', 'high', 'critical'];
@@ -110,13 +125,18 @@ router.post(
       await client.query('BEGIN');
 
       const inserted = await client.query(
-        `INSERT INTO issues (project_id, title, description, status, priority, assignee)
-         VALUES ($1, $2, $3, 'todo', $4, $5)
-         RETURNING ${ISSUE_COLUMNS}`,
-        [project_id, title, description ?? null, priority, assigneeValue]
+        `INSERT INTO issues (project_id, title, description, status, priority, assignee, author_id)
+         VALUES ($1, $2, $3, 'todo', $4, $5, $6)
+         RETURNING id`,
+        [project_id, title, description ?? null, priority, assigneeValue, req.user.id]
       );
 
-      issue = inserted.rows[0];
+      const createdResult = await client.query(
+        `${ISSUE_SELECT} WHERE issues.id = $1`,
+        [inserted.rows[0].id]
+      );
+
+      issue = createdResult.rows[0];
 
       await client.query(
         'INSERT INTO issue_history (issue_id, field, old_value, new_value, changed_by) VALUES ($1, $2, $3, $4, $5)',
@@ -149,7 +169,7 @@ router.get(
       }
 
       params.push(req.query.project_id);
-      conditions.push(`project_id = $${params.length}`);
+      conditions.push(`issues.project_id = $${params.length}`);
     }
 
     if (req.query.status !== undefined) {
@@ -158,7 +178,7 @@ router.get(
       }
 
       params.push(req.query.status);
-      conditions.push(`status = $${params.length}`);
+      conditions.push(`issues.status = $${params.length}`);
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -167,7 +187,7 @@ router.get(
 
     const totalResult = await query(`SELECT count(*)::int AS total FROM issues ${where}`, params);
     const itemsResult = await query(
-      `SELECT ${ISSUE_COLUMNS} FROM issues ${where} ORDER BY updated_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      `${ISSUE_SELECT} ${where} ORDER BY issues.updated_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, limit, offset]
     );
 
@@ -221,7 +241,7 @@ router.get(
       return res.status(404).json({ error: 'issue not found' });
     }
 
-    const issueResult = await query(`SELECT ${ISSUE_COLUMNS} FROM issues WHERE id = $1`, [id]);
+    const issueResult = await query(`${ISSUE_SELECT} WHERE issues.id = $1`, [id]);
 
     if (issueResult.rowCount === 0) {
       return res.status(404).json({ error: 'issue not found' });
@@ -359,6 +379,9 @@ router.patch(
     } finally {
       client.release();
     }
+
+    const issueResult = await query(`${ISSUE_SELECT} WHERE issues.id = $1`, [id]);
+    issue = issueResult.rows[0];
 
     await indexIssue(issue);
 

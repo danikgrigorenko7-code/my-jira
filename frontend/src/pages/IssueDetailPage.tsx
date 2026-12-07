@@ -7,7 +7,7 @@ import {
   FileQuestion,
   Save,
 } from 'lucide-react';
-import { useIssue, useUpdateIssue } from '../api/hooks';
+import { useIssue, useUpdateIssue, useUsers } from '../api/hooks';
 import type {
   IssueHistoryEntry,
   IssuePriority,
@@ -17,15 +17,19 @@ import type {
 import {
   EmptyState,
   ErrorAlert,
-  PRIORITY_LABELS,
   PriorityBadge,
-  STATUS_LABELS,
   StatusBadge,
   cardClass,
   inputClass,
   primaryButtonClass,
   secondaryButtonClass,
 } from '../components/ui';
+import {
+  fieldTranslations,
+  formatDate,
+  priorityTranslations,
+  statusTranslations,
+} from '../utils/translations';
 
 const PRIORITIES: IssuePriority[] = ['low', 'medium', 'high', 'critical'];
 
@@ -36,16 +40,35 @@ const ALLOWED_TRANSITIONS: Record<IssueStatus, IssueStatus[]> = {
   done: ['in_progress'],
 };
 
+function formatFieldValue(field: string, value: string | null): string {
+  if (field === 'status') {
+    return value === null ? '' : statusTranslations[value as IssueStatus] ?? value;
+  }
+
+  if (field === 'priority') {
+    return value === null ? '' : priorityTranslations[value as IssuePriority] ?? value;
+  }
+
+  if (field === 'assignee') {
+    return value === null || value === '' ? 'Не назначен' : value;
+  }
+
+  return value ?? '';
+}
+
 function formatHistory(entry: IssueHistoryEntry): string {
   if (entry.field === 'created') {
-    return 'Issue created';
+    return 'Задача создана';
   }
+
+  const label = fieldTranslations[entry.field] ?? entry.field;
+  const newValue = formatFieldValue(entry.field, entry.new_value);
 
   if (entry.old_value === null || entry.old_value === '') {
-    return `${entry.field} set to ${entry.new_value ?? ''}`;
+    return `${label}: ${newValue}`;
   }
 
-  return `${entry.field}: ${entry.old_value} -> ${entry.new_value ?? ''}`;
+  return `${label}: ${formatFieldValue(entry.field, entry.old_value)} -> ${newValue}`;
 }
 
 function historyDotClass(field: string): string {
@@ -83,6 +106,7 @@ type EditableFields = Partial<
 export default function IssueDetailPage() {
   const { id = '' } = useParams();
   const { data, loading, error, refetch } = useIssue(id);
+  const { data: users, error: usersError } = useUsers();
   const { update } = useUpdateIssue(id);
 
   const [title, setTitle] = useState('');
@@ -186,16 +210,16 @@ export default function IssueDetailPage() {
   }
 
   if (data === null) {
-    if (error === 'issue not found') {
+    if (error === 'Задача не найдена') {
       return (
         <EmptyState
           icon={FileQuestion}
-          title="Issue not found"
-          description="This issue may have been removed or the link is incorrect."
+          title="Задача не найдена"
+          description="Возможно, задача была удалена или ссылка неверна."
           action={
             <Link className={secondaryButtonClass} to="/">
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              Back to issues
+              Вернуться к задачам
             </Link>
           }
         />
@@ -207,7 +231,7 @@ export default function IssueDetailPage() {
         {error !== null && <ErrorAlert message={error} />}
         <Link className={secondaryButtonClass} to="/">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to issues
+          Вернуться к задачам
         </Link>
       </div>
     );
@@ -226,7 +250,7 @@ export default function IssueDetailPage() {
           className="inline-flex items-center gap-1.5 rounded text-sm font-medium text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to issues
+          Назад к задачам
         </Link>
         <div className="flex items-center gap-2">
           <StatusBadge status={data.status} />
@@ -243,13 +267,18 @@ export default function IssueDetailPage() {
               <ErrorAlert message={formError} />
             </div>
           )}
+          {usersError !== null && (
+            <div className="mb-5">
+              <ErrorAlert message={usersError} />
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label
               htmlFor="issue-title"
               className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
             >
-              Title
+              Название
             </label>
             <input
               id="issue-title"
@@ -260,6 +289,7 @@ export default function IssueDetailPage() {
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
+            <p className="text-sm text-slate-500">Автор: {data.author_email}</p>
           </div>
         </section>
 
@@ -271,13 +301,13 @@ export default function IssueDetailPage() {
                   htmlFor="issue-description"
                   className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
                 >
-                  Description
+                  Описание
                 </label>
                 <textarea
                   id="issue-description"
                   maxLength={5000}
                   rows={8}
-                  placeholder="Add context, acceptance criteria, or notes"
+                  placeholder="Добавьте контекст, критерии приёмки или заметки"
                   className={`${inputClass} resize-y`}
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
@@ -288,14 +318,14 @@ export default function IssueDetailPage() {
             <section className={`${cardClass} p-6`}>
               <div className="flex items-center gap-2">
                 <Clock className="h-5 w-5 text-slate-400" aria-hidden="true" />
-                <h2 className="text-lg font-semibold text-slate-900">History</h2>
+                <h2 className="text-lg font-semibold text-slate-900">История изменений</h2>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                   {data.history.length}
                 </span>
               </div>
 
               {data.history.length === 0 && (
-                <p className="mt-4 text-sm text-slate-500">No history yet</p>
+                <p className="mt-4 text-sm text-slate-500">История пока пуста</p>
               )}
 
               {data.history.length > 0 && (
@@ -316,7 +346,7 @@ export default function IssueDetailPage() {
                         {formatHistory(entry)}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {new Date(entry.changed_at).toLocaleString()}
+                        {formatDate(entry.changed_at)}
                       </p>
                     </li>
                   ))}
@@ -331,7 +361,7 @@ export default function IssueDetailPage() {
                 htmlFor="issue-status"
                 className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
               >
-                Status
+                Статус
               </label>
               <div className="relative mt-2">
                 <select
@@ -342,7 +372,7 @@ export default function IssueDetailPage() {
                 >
                   {statusOptions.map((value) => (
                     <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
+                      {statusTranslations[value]}
                     </option>
                   ))}
                 </select>
@@ -352,13 +382,13 @@ export default function IssueDetailPage() {
                 />
               </div>
             </section>
-  
+
             <section className={`${cardClass} p-4`}>
               <label
                 htmlFor="issue-priority"
                 className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
               >
-                Priority
+                Приоритет
               </label>
               <div className="relative mt-2">
                 <select
@@ -369,7 +399,7 @@ export default function IssueDetailPage() {
                 >
                   {PRIORITIES.map((value) => (
                     <option key={value} value={value}>
-                      {PRIORITY_LABELS[value]}
+                      {priorityTranslations[value]}
                     </option>
                   ))}
                 </select>
@@ -379,34 +409,46 @@ export default function IssueDetailPage() {
                 />
               </div>
             </section>
-  
+
             <section className={`${cardClass} p-4`}>
               <label
                 htmlFor="issue-assignee"
                 className="block text-xs font-semibold uppercase tracking-wide text-slate-500"
               >
-                Assignee
+                Исполнитель
               </label>
-              <input
-                id="issue-assignee"
-                type="email"
-                placeholder="Unassigned"
-                className={`${inputClass} mt-2`}
-                value={assignee}
-                onChange={(event) => setAssignee(event.target.value)}
-              />
+              <div className="relative mt-2">
+                <select
+                  id="issue-assignee"
+                  className={`${inputClass} appearance-none pr-10`}
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value)}
+                >
+                  <option value="">Не назначен</option>
+                  {users !== null &&
+                    users.map((user) => (
+                      <option key={user.id} value={user.email}>
+                        {user.email}
+                      </option>
+                    ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                  aria-hidden="true"
+                />
+              </div>
             </section>
-  
+
             <button
               className={`${primaryButtonClass} w-full py-2.5`}
               type="submit"
               disabled={saving}
             >
               <Save className="h-4 w-4" aria-hidden="true" />
-              Save changes
+              Сохранить изменения
             </button>
             <p className="px-1 text-xs text-slate-500">
-              Every change is recorded in the issue history.
+              Каждое изменение фиксируется в истории задачи.
             </p>
           </aside>
         </div>
