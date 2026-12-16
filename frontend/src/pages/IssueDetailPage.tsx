@@ -295,7 +295,7 @@ export default function IssueDetailPage() {
 
   const statusOptions: IssueStatus[] = [
     data.status,
-    ...ALLOWED_TRANSITIONS[data.status],
+    ...ALLOWED_TRANSITIONS[data.status].filter((value) => value !== 'done' || isAuthor),
   ];
 
   return (
@@ -508,6 +508,11 @@ export default function IssueDetailPage() {
                   aria-hidden="true"
                 />
               </div>
+              {isAssignee && !isAuthor && data.status === 'review' && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Перевод в статус «Готово» выполняет автор задачи.
+                </p>
+              )}
             </section>
 
             <section className={`${cardClass} p-4`}>

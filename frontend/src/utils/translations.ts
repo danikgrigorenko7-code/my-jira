@@ -56,6 +56,7 @@ const errorTranslations: Record<string, string> = {
   'invalid status transition': 'Недопустимый переход статуса',
   'only author can edit issue details': 'Только автор может редактировать детали задачи',
   'only assignee can change status': 'Только исполнитель может менять статус',
+  'only author can complete issue': 'Только автор может перевести задачу в статус «Готово»',
   'only author can delete issue': 'Только автор может удалить задачу',
   'only author or assignee can update result': 'Только автор или исполнитель может изменить решение',
   'result_url and result_comment are required to complete the issue': 'Для завершения задачи необходимо прикрепить ссылку и комментарий',

@@ -398,6 +398,11 @@ router.patch(
         return res.status(403).json({ error: 'only assignee can change status' });
       }
 
+      if (fields.includes('status') && body.status === 'done' && req.user.id !== current.author_id) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: 'only author can complete issue' });
+      }
+
       if (hasAnyField(fields, RESULT_FIELDS) && !canUpdateResult(req, current)) {
         await client.query('ROLLBACK');
         return res.status(403).json({ error: 'only author or assignee can update result' });

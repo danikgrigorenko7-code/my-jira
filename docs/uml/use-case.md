@@ -15,11 +15,12 @@ flowchart TD
     Author --> Assign(["Назначить исполнителя"])
     Author --> DeleteIssue(["Удалить задачу"])
     Author --> ChangeStatus(["Сменить статус задачи"])
+    Author --> CompleteIssue(["Перевести задачу в «Готово»"])
     Author --> FillResult(["Заполнить решение"])
     Author --> ViewHistory(["Смотреть историю"])
     Author --> Search(["Искать задачи"])
 
-    Assignee --> ChangeStatus
+    Assignee --> ChangeStatusAssignee(["Сменить статус задачи, кроме «Готово»"])
     Assignee --> FillResult
     Assignee --> ViewHistory
     Assignee --> Search
